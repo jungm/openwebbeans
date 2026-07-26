@@ -62,7 +62,12 @@ public class ActivateRequestContextInterceptorBean
     @Override
     public boolean intercepts(final InterceptionType type)
     {
-        return true;
+        // CDI 4.1, 6.5.2: the context is activated "prior to the method's invocation"
+        // and deactivated "upon method completion", so this is a business method
+        // interceptor only. Lifecycle callbacks like @PostConstruct get their request
+        // context from the container itself (6.6.1) and must not be intercepted here,
+        // otherwise a single call would initialize the request context several times.
+        return type == InterceptionType.AROUND_INVOKE || type == InterceptionType.AROUND_TIMEOUT;
     }
 
     @Override
