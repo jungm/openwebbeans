@@ -49,7 +49,9 @@ import jakarta.interceptor.Interceptor;
 import java.io.File;
 import java.io.IOException;
 import java.lang.annotation.Annotation;
+import java.net.MalformedURLException;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -254,6 +256,7 @@ public abstract class AbstractMetaDataDiscovery implements BdaScannerService
         try
         {
             final Set<URL> classPathUrls = ClassLoaders.findUrls(loader);
+            addSystemClassPathUrls(classPathUrls);
             Map<File, URL> classpathFiles = toFiles(classPathUrls);
 
             // first step: get all META-INF/beans.xml marker files
@@ -326,6 +329,99 @@ public abstract class AbstractMetaDataDiscovery implements BdaScannerService
         catch (IOException e)
         {
             throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Add the entries of the {@code java.class.path} system property which are not already known.
+     *
+     * {@link ClassLoaders#findUrls(ClassLoader)} walks the {@link java.net.URLClassLoader} hierarchy,
+     * which since JDK 9 no longer covers the application class loader. It does fall back to
+     * {@code java.class.path}, but only resolves entries which are absolute; a relative entry - as
+     * used e.g. by the Arquillian SE container, which puts the deployment archive on the classpath
+     * relative to the working directory - is silently dropped. Such an archive would then never be
+     * discovered as an implicit bean archive.
+     *
+     * @param classPathUrls the urls found so far, gets extended in place
+     */
+    protected void addSystemClassPathUrls(final Set<URL> classPathUrls)
+    {
+        // java.class.path describes what the *system* class loader sees. Only fall back to it when
+        // we are actually scanning that one, otherwise a custom class loader - which by design
+        // exposes its own, narrower set of urls - would get the whole application classpath added.
+        if (!isSystemClassLoader(loader))
+        {
+            return;
+        }
+
+        final String classPath = System.getProperty("java.class.path");
+        if (classPath == null || classPath.isEmpty())
+        {
+            return;
+        }
+
+        final Set<File> known = new HashSet<>();
+        for (final URL url : classPathUrls)
+        {
+            final File file = Files.toFile(url);
+            if (file != null)
+            {
+                known.add(canonicalize(file));
+            }
+        }
+
+        for (final String entry : classPath.split(File.pathSeparator))
+        {
+            if (entry.isEmpty())
+            {
+                continue;
+            }
+
+            final File file = canonicalize(new File(entry));
+            if (!file.exists() || !known.add(file))
+            {
+                continue;
+            }
+
+            try
+            {
+                // mirror what ClassLoaders#findUrls hands out: a jar: url for archives, a file: url
+                // for directories, so the rest of the scanning logic does not need to special case it
+                final URL fileUrl = file.toURI().toURL();
+                classPathUrls.add(file.isDirectory() ? fileUrl : new URL("jar:" + fileUrl.toExternalForm() + "!/"));
+            }
+            catch (final MalformedURLException e)
+            {
+                logger.log(Level.FINE, "Ignoring unusable classpath entry " + entry, e);
+            }
+        }
+    }
+
+    private static boolean isSystemClassLoader(final ClassLoader loader)
+    {
+        // A URLClassLoader states which urls it wants to be scanned, and findUrls() honours that.
+        // Merging java.class.path into such a set would widen it beyond what the class loader
+        // exposes, so only do it when the loader does not define its own urls at all - which is
+        // exactly the JDK 9+ application class loader case this fallback exists for.
+        for (ClassLoader current = loader; current != null; current = current.getParent())
+        {
+            if (current instanceof URLClassLoader)
+            {
+                return false;
+            }
+        }
+        return loader != null;
+    }
+
+    private static File canonicalize(final File file)
+    {
+        try
+        {
+            return file.getCanonicalFile();
+        }
+        catch (final IOException e)
+        {
+            return file.getAbsoluteFile();
         }
     }
 
