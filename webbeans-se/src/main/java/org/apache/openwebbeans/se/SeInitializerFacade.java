@@ -20,7 +20,6 @@ package org.apache.openwebbeans.se;
 
 import org.apache.webbeans.conversation.DefaultConversationService;
 import org.apache.webbeans.corespi.se.StandaloneContextsService;
-import org.apache.webbeans.lifecycle.StandaloneLifeCycle;
 import org.apache.webbeans.spi.ContainerLifecycle;
 import org.apache.webbeans.spi.ContextsService;
 import org.apache.webbeans.spi.ConversationService;
@@ -220,7 +219,7 @@ public class SeInitializerFacade extends SeContainerInitializer
             final OWBInitializer initializer = new OWBInitializer();
             // in this mode force some SPI impl since when you force a provider you want to fix some ambiguity
             // and these services can easily conflict with meecrowave for example
-            initializer.addProperty(ContainerLifecycle.class.getName(), StandaloneLifeCycle.class.getName());
+            initializer.addProperty(ContainerLifecycle.class.getName(), SeLifeCycle.class.getName());
             initializer.addProperty(ContextsService.class.getName(), StandaloneContextsService.class.getName());
             initializer.addProperty(ConversationService.class.getName(), DefaultConversationService.class.getName());
             return initializer;

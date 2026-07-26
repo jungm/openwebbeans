@@ -61,7 +61,10 @@ public class StandaloneLifeCycle extends AbstractLifeCycle
     @Override
     protected void afterStartApplication(Object startupObject)
     {
-        webBeansContext.getContextsService().startContext(RequestScoped.class, null);
+        if (startAmbientRequestContext())
+        {
+            webBeansContext.getContextsService().startContext(RequestScoped.class, null);
+        }
         webBeansContext.getContextsService().startContext(SessionScoped.class, null);
         webBeansContext.getContextsService().startContext(ConversationScoped.class, null);
 
@@ -85,7 +88,10 @@ public class StandaloneLifeCycle extends AbstractLifeCycle
         // which is fired while ending the ApplicationScoped context below
         webBeansContext.getBeanManagerImpl().fireEvent(new Shutdown());
 
-        webBeansContext.getContextsService().endContext(RequestScoped.class, null);
+        if (startAmbientRequestContext())
+        {
+            webBeansContext.getContextsService().endContext(RequestScoped.class, null);
+        }
         webBeansContext.getContextsService().endContext(ConversationScoped.class, null);
         webBeansContext.getContextsService().endContext(SessionScoped.class, null);
         webBeansContext.getContextsService().endContext(ApplicationScoped.class, null);
@@ -97,6 +103,26 @@ public class StandaloneLifeCycle extends AbstractLifeCycle
         {
             elStore.destroyELContextStore();
         }
+    }
+
+    /**
+     * Whether a request context should be started for the whole lifetime of the
+     * application and ended again when it stops.
+     *
+     * This is what a plain standalone application usually wants: there is no
+     * notion of a request, but request scoped beans should still be usable.
+     * A CDI SE container must not do this though - CDI 4.1, 6.6.1 requires the
+     * request context to be active only around well defined invocations (a
+     * {@link jakarta.enterprise.context.control.RequestContextController}
+     * activation, an {@link jakarta.enterprise.context.control.ActivateRequestContext}
+     * interceptor, a {@code @PostConstruct} callback or an async observer
+     * notification) and to be inactive in between.
+     *
+     * @return {@code true} by default
+     */
+    protected boolean startAmbientRequestContext()
+    {
+        return true;
     }
 
     @Override
