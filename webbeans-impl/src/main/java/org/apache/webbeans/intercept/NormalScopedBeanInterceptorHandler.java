@@ -30,6 +30,7 @@ import java.io.ObjectStreamException;
 import java.io.Serializable;
 
 import org.apache.webbeans.config.WebBeansContext;
+import org.apache.webbeans.container.BeanManagerImpl;
 
 /**
  * <p>A Provider which handles all NormalScoped proxying.
@@ -81,9 +82,26 @@ public class NormalScopedBeanInterceptorHandler implements Provider, Serializabl
         return beanManager;
     }
 
+    /**
+     * CDI 4.1, 6.5.3: a reference to a normal scoped bean is invalid after the container
+     * got shut down and using it must result in an {@link IllegalStateException}. This has
+     * to be distinguished from a merely inactive context, which results in a
+     * {@link jakarta.enterprise.context.ContextNotActiveException}.
+     */
+    protected void checkContainerRunning()
+    {
+        if (beanManager instanceof BeanManagerImpl && ((BeanManagerImpl) beanManager).isDestroyed())
+        {
+            throw new IllegalStateException(
+                    "The CDI container is already shut down, the reference to " + bean + " is not valid anymore");
+        }
+    }
+
     protected Object getContextualInstance()
     {
         Object webbeansInstance;
+
+        checkContainerRunning();
 
         //Context of the bean
         Context context = beanManager.getContext(bean.getScope());

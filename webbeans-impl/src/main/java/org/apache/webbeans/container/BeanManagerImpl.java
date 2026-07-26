@@ -209,6 +209,14 @@ public class BeanManagerImpl implements BeanManager, Referenceable
     private boolean inUse;
 
     /**
+     * Gets set to {@code true} once {@link #clear()} ran, i.e. once the CDI container
+     * got shut down. Needed to be able to tell a contextual reference which is used
+     * after the shutdown apart from one which is used while the context is simply
+     * not active, see CDI 4.1 section 6.5.3 "Contextual reference validity".
+     */
+    private volatile boolean destroyed;
+
+    /**
      * This flag will get set to handle lifecyle around
      * {@link jakarta.enterprise.inject.spi.AfterBeanDiscovery}
      */
@@ -1641,6 +1649,16 @@ public class BeanManagerImpl implements BeanManager, Referenceable
 
         // finally destroy all SPI services
         webBeansContext.clear();
+
+        destroyed = true;
+    }
+
+    /**
+     * @return whether the container this BeanManager belongs to got shut down already
+     */
+    public boolean isDestroyed()
+    {
+        return destroyed;
     }
 
     public void clearCacheProxies()

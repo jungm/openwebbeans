@@ -56,10 +56,11 @@ public class OWBContainer implements SeContainer
     @Override
     public void close()
     {
-        if (running.compareAndSet(true, false))
+        if (!running.compareAndSet(true, false))
         {
-            doClose();
+            throw new IllegalStateException("SeContainer is already shutdown");
         }
+        doClose();
     }
 
     @Override
@@ -71,7 +72,16 @@ public class OWBContainer implements SeContainer
     @Override
     public BeanManager getBeanManager()
     {
+        checkRunning();
         return new InjectableBeanManager(context.getBeanManagerImpl());
+    }
+
+    private void checkRunning()
+    {
+        if (!running.get())
+        {
+            throw new IllegalStateException("SeContainer is already shutdown");
+        }
     }
 
     @Override
@@ -138,6 +148,7 @@ public class OWBContainer implements SeContainer
 
     private Instance<Object> instance()
     {
+        checkRunning();
         BeanManagerImpl bm = context.getBeanManagerImpl();
         CreationalContextImpl<Instance<Object>> creationalContext = bm.createCreationalContext(null);
         return new InstanceBean<>(context).create(creationalContext).select(DefaultLiteral.INSTANCE);

@@ -60,11 +60,17 @@ public class ApplicationScopedBeanInterceptorHandler extends NormalScopedBeanInt
     @Override
     protected Object getContextualInstance()
     {
-        if (cachedInstance == null) 
+        if (cachedInstance == null)
         {
             cachedInstance = super.getContextualInstance();
         }
-        
+        else
+        {
+            // the cached instance shortcut must not hide the fact that the container
+            // got shut down in the meantime, see CDI 4.1 section 6.5.3.
+            checkContainerRunning();
+        }
+
         return cachedInstance;
     }
 
