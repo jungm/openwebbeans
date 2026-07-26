@@ -54,7 +54,9 @@ public class ActivateRequestContextInterceptorBeanTest extends AbstractUnitTest
         @PostConstruct
         private void postConstruct()
         {
-            assertFalse(isStarted());
+            // CDI 4.1, 6.6.1: "The request context is active [...] during @PostConstruct
+            // callback of any bean."
+            assertTrue(isStarted());
         }
 
         @ActivateRequestContext

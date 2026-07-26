@@ -30,16 +30,20 @@ import org.apache.webbeans.intercept.DefaultInterceptorHandler;
 import org.apache.webbeans.intercept.InterceptorResolutionService;
 import org.apache.webbeans.intercept.InterceptorResolutionService.BeanInterceptorInfo;
 import org.apache.webbeans.intercept.LifecycleInterceptorInvocationContext;
+import org.apache.webbeans.intercept.RequestScopedBeanInterceptorHandler;
 import org.apache.webbeans.logger.WebBeansLoggerFacade;
 import org.apache.webbeans.proxy.InterceptorDecoratorProxyFactory;
 import org.apache.webbeans.proxy.InterceptorHandler;
 import org.apache.webbeans.proxy.NormalScopeProxyFactory;
 import org.apache.webbeans.proxy.OwbInterceptorProxy;
 import org.apache.webbeans.proxy.OwbNormalScopeProxy;
+import org.apache.webbeans.spi.ContextsService;
 import org.apache.webbeans.spi.ResourceInjectionService;
 import org.apache.webbeans.util.Asserts;
 import org.apache.webbeans.util.ExceptionUtil;
 
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.enterprise.context.spi.Context;
 import jakarta.enterprise.context.spi.CreationalContext;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
@@ -330,6 +334,21 @@ public class InjectionTargetImpl<T> extends AbstractProducer<T> implements Injec
 
         InvocationContext ic = new LifecycleInterceptorInvocationContext<>(internalInstance, InterceptionType.POST_CONSTRUCT, postConstructInterceptors,
             interceptorInstances, postConstructMethods, classLevelInterceptorBindings);
+
+        // CDI 4.1, 6.6.1: the request context is active during the @PostConstruct callback
+        // of any bean and is destroyed afterwards if it did not already exist before.
+        // Only do this if there actually is a callback to run, otherwise we would fire
+        // the request context lifecycle events for beans which have no @PostConstruct at all.
+        final boolean hasCallback = (postConstructMethods != null && !postConstructMethods.isEmpty())
+                || (postConstructInterceptors != null && !postConstructInterceptors.isEmpty());
+        final ContextsService contextsService = webBeansContext.getContextsService();
+        final Context requestContext = hasCallback
+                ? contextsService.getCurrentContext(RequestScoped.class, false) : null;
+        final boolean startRequestContext = hasCallback && (requestContext == null || !requestContext.isActive());
+        if (startRequestContext)
+        {
+            contextsService.startContext(RequestScoped.class, null);
+        }
         try
         {
             ic.proceed();
@@ -337,6 +356,14 @@ public class InjectionTargetImpl<T> extends AbstractProducer<T> implements Injec
         catch (Exception e)
         {
             throw ExceptionUtil.throwAsRuntimeException(e);
+        }
+        finally
+        {
+            if (startRequestContext)
+            {
+                contextsService.endContext(RequestScoped.class, null);
+                RequestScopedBeanInterceptorHandler.removeThreadLocals();
+            }
         }
     }
 
