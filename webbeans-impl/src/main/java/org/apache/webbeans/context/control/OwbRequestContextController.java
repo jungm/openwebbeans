@@ -42,12 +42,17 @@ public class OwbRequestContextController implements RequestContextController
     public boolean activate()
     {
         final Context ctx = contextsService.getCurrentContext(RequestScoped.class, false);
-        enabled = ctx == null || !ctx.isActive();
-        if (enabled)
+        if (ctx != null && ctx.isActive())
         {
-            contextsService.startContext(RequestScoped.class, null);
+            // somebody already activated a request context, this is a no-op.
+            // do NOT reset 'enabled' here: if this controller started the context
+            // itself earlier it still owns it and has to end it on deactivate().
+            return false;
         }
-        return enabled;
+
+        contextsService.startContext(RequestScoped.class, null);
+        enabled = true;
+        return true;
     }
 
     @Override
@@ -58,6 +63,15 @@ public class OwbRequestContextController implements RequestContextController
             contextsService.endContext(RequestScoped.class, null);
             RequestScopedBeanInterceptorHandler.removeThreadLocals();
             enabled = false;
+            return;
+        }
+
+        // this controller did not activate the context, so it may only be a no-op
+        // if there is an active context which was activated by somebody else.
+        final Context ctx = contextsService.getCurrentContext(RequestScoped.class, false);
+        if (ctx == null || !ctx.isActive())
+        {
+            throw new ContextNotActiveException("No active request context to deactivate");
         }
     }
 }
