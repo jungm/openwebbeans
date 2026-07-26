@@ -18,6 +18,7 @@
  */
 package org.apache.openwebbeans.se;
 
+import org.apache.webbeans.config.OpenWebBeansConfiguration;
 import org.apache.webbeans.config.WebBeansContext;
 import org.apache.webbeans.config.WebBeansFinder;
 import org.apache.webbeans.corespi.DefaultSingletonService;
@@ -62,8 +63,17 @@ public class OWBInitializer extends SeContainerInitializer
         scannerService.loader(loader);
         if (Boolean.getBoolean("jakarta.enterprise.inject.scan.implicit"))
         {
-            addProperty("org.apache.webbeans.scanBeansXmlOnly", true);
+            addProperty("jakarta.enterprise.inject.scan.implicit", true);
         }
+    }
+
+    private static boolean toBoolean(final Object value)
+    {
+        if (Boolean.class.isInstance(value))
+        {
+            return Boolean.class.cast(value);
+        }
+        return Boolean.parseBoolean(String.valueOf(value));
     }
 
     protected CDISeScannerService createDefaultScannerService()
@@ -279,7 +289,12 @@ public class OWBInitializer extends SeContainerInitializer
                 break;
             }
             case "jakarta.enterprise.inject.scan.implicit":
-                addProperty("org.apache.webbeans.scanBeansXmlOnly", value);
+                // implicit bean archive scanning enabled means we must NOT restrict
+                // the scan to archives which have a beans.xml, hence the negation.
+                // the value is a Boolean per the spec, so normalize it to a String
+                // since that is what OpenWebBeansConfiguration reads back.
+                properties.put(OpenWebBeansConfiguration.SCAN_ONLY_BEANS_XML_JARS,
+                        Boolean.toString(!toBoolean(value)));
                 break;
             default:
                 if (String.class.isInstance(value))
