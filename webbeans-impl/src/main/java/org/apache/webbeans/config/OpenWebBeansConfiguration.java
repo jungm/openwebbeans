@@ -162,6 +162,15 @@ public class OpenWebBeansConfiguration
     public static final String SCAN_EXCLUSION_PATHS = "org.apache.webbeans.scanExclusionPaths";
 
     /**
+     * Additional JARs/paths which should not be scanned for beans.
+     *
+     * In contrast to {@link #SCAN_EXCLUSION_PATHS} this gets *added* to the shipped default list
+     * instead of replacing it, so a configuration which only needs one extra entry does not have
+     * to repeat all the defaults.
+     */
+    public static final String ADDITIONAL_SCAN_EXCLUSION_PATHS = "org.apache.webbeans.additionalScanExclusionPaths";
+
+    /**
      * Flag which indicates that only jars with an explicit META-INF/beans.xml marker file shall get parsed.
      * Default is {@code false}.
      *

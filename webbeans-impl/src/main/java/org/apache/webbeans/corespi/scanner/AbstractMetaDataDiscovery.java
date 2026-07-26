@@ -562,7 +562,13 @@ public abstract class AbstractMetaDataDiscovery implements BdaScannerService
         {
             OpenWebBeansConfiguration owbConfiguration = WebBeansContext.currentInstance().getOpenWebBeansConfiguration();
             String scanningExcludesProperty = owbConfiguration.getProperty(OpenWebBeansConfiguration.SCAN_EXCLUSION_PATHS);
-            List<String> excludes = owbConfiguration.splitValues(scanningExcludesProperty);
+            List<String> excludes = new ArrayList<>(owbConfiguration.splitValues(scanningExcludesProperty));
+
+            // additional excludes are merged into the shipped list instead of replacing it, so that
+            // a single extra entry does not require repeating all ~130 defaults
+            excludes.addAll(owbConfiguration.splitValues(
+                    owbConfiguration.getProperty(OpenWebBeansConfiguration.ADDITIONAL_SCAN_EXCLUSION_PATHS)));
+
             scanningExcludes = excludes.toArray(new String[0]);
         }
     }
