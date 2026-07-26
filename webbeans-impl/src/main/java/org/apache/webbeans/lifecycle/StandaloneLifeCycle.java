@@ -22,6 +22,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.ConversationScoped;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.enterprise.context.SessionScoped;
+import jakarta.enterprise.event.Shutdown;
 import jakarta.enterprise.event.Startup;
 import jakarta.inject.Singleton;
 import java.util.Properties;
@@ -80,6 +81,10 @@ public class StandaloneLifeCycle extends AbstractLifeCycle
     @Override
     public void beforeStopApplication(Object endObject)
     {
+        // fire Shutdown event, must happen before @BeforeDestroyed(ApplicationScoped)
+        // which is fired while ending the ApplicationScoped context below
+        webBeansContext.getBeanManagerImpl().fireEvent(new Shutdown());
+
         webBeansContext.getContextsService().endContext(RequestScoped.class, null);
         webBeansContext.getContextsService().endContext(ConversationScoped.class, null);
         webBeansContext.getContextsService().endContext(SessionScoped.class, null);
